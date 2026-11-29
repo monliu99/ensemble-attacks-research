@@ -1,0 +1,10 @@
+# On Bouchet, install torch/torchvision from the CUDA 12.8 index first (see docs/bouchet.md):
+#   pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128
+torch>=2.5
+torchvision
+timm>=1.0
+numpy
+scipy
+pillow
+matplotlib
+pytest

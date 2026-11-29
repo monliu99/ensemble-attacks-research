@@ -31,3 +31,12 @@ checkpoints/
 # Course handouts and third-party papers (kept locally, not published)
 20261021_project-proposal/In-Class Brainstorming Session.pdf
 20261021_project-proposal/Shapley_Ensemble_Adversarial_Attack.pdf
+torch_cache/
+
+# Course docs and instructor feedback (kept locally, not published)
+course-docs/
+
+# Local experiment scratch
+results/smoke/
+.pytest_cache/
+logs/

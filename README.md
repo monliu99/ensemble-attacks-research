@@ -16,13 +16,30 @@ Dataset: NIPS 2017 Adversarial Learning Development Set (1,000 ImageNet-compatib
 | `20261021_project-proposal/` | Brainstorm answers and pitch list (course handouts and the SEAA paper, our closest prior work, are kept out of the repo) |
 | `20261021_project-proposal/proposal/` | Proposal source (`proposal_updated.tex`, `references.bib`, NeurIPS style), figures, and compiled PDF |
 | `20261021_project-proposal/proposal/eda/` | EDA script and the dataset statistics quoted in the proposal |
+| `ensattack/` | Shared pipeline: data loader (label = CSV label − 1), model pools and wrappers, MI-FGSM on averaged logits, exact Shapley and interaction values, fooling rates, result files |
+| `scripts/` | `fetch_data.sh`, `run_coalitions.py` (resumable coalition runs), `timing.py` (feasibility test), `shapley_table.py`, `cache_weights.py`, `env.sh` |
+| `slurm/`, `docs/bouchet.md` | Cluster job scripts and step-by-step instructions for Yale's Bouchet cluster |
+| `tests/` | Unit tests (Shapley values on games with known answers, data, attack, models) and end-to-end runs with tiny models |
+| `results/` | Committed outputs: `clean_preds.npz`, `timing.json`, and one `coalitions/<mask>.npz` (target predictions) per coalition |
+
+## Running the pipeline
+
+```bash
+pip install -r requirements.txt
+bash scripts/fetch_data.sh                          # dataset + class names into data/ (not committed)
+pytest -m "not slow"                                # fast unit tests
+pytest -m slow                                      # end-to-end with tiny models, ~2 min on a laptop CPU
+```
+
+Coalition `mask` bit *i* means surrogate *i* (in `ensattack/models.py` order) is in the ensemble: masks 1–255 are the
+main game; masks with bit 8 set include the random-init "useless model" baseline. Real runs happen on a GPU: see
+`docs/bouchet.md`.
 
 ## Deadlines
 
 | Date | Deliverable |
 |---|---|
 | Oct 21 | Project proposal |
-| Nov 13 | Project milestone |
 | Dec 16 | Final report |
 
 ## Rebuilding the EDA figures
