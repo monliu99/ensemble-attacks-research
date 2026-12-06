@@ -86,6 +86,19 @@ POOLS = {
 }
 
 
+# Separate namespace: the original eight surrogate bits and Mo's results stay stable.
+POOLS["architecture"] = Pool(
+    surrogates=POOLS["full"].surrogates + (
+        Spec("resnet18", "resnet18.tv_in1k", "cnn"),
+        Spec("resnet34", "resnet34.tv_in1k", "cnn"),
+        Spec("resnet101", "resnet101.tv_in1k", "cnn"),
+    ),
+    targets=POOLS["full"].targets,
+    null=POOLS["full"].null,
+    null_partners=POOLS["full"].null_partners,
+)
+
+
 class Wrapped(nn.Module):
     def __init__(self, model: nn.Module, input_size, mean, std):
         super().__init__()
