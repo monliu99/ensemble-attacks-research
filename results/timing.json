@@ -1,0 +1,47 @@
+{
+  "pool": "full",
+  "batch_size": 32,
+  "steps": 10,
+  "n_attack": 100,
+  "n_final": 1000,
+  "clean_accuracy": {
+    "resnet152": 0.946,
+    "efficientnet_b0": 0.94,
+    "convnext_t": 0.962,
+    "pit_s": 0.946,
+    "beit_b": 0.966,
+    "resmlp_s12": 0.928,
+    "resnet50": 0.928,
+    "vgg16": 0.867,
+    "densenet121": 0.924,
+    "inception_v3": 0.951,
+    "vit_b16": 0.951,
+    "deit_s": 0.943,
+    "swin_t": 0.953,
+    "mixer_b16": 0.873,
+    "random_resnet50": 0.003
+  },
+  "surrogate_gradient_ok": {
+    "resnet50": true,
+    "vgg16": true,
+    "densenet121": true,
+    "inception_v3": true,
+    "vit_b16": true,
+    "deit_s": true,
+    "swin_t": true,
+    "mixer_b16": true
+  },
+  "full_coalition_seconds_per_image": 0.2627413583546877,
+  "scoring_seconds_per_image": 0.0219293503370136,
+  "estimated_gpu_hours": {
+    "main_attacks": 9.341914963722228,
+    "null_attacks_upper_bound": 1.1677393704652785,
+    "scoring": 1.6507927614807463,
+    "total": 12.160447095668253
+  },
+  "peak_memory_mb": 21844.33447265625,
+  "device": "cuda",
+  "device_name": "NVIDIA RTX A5000",
+  "torch": "2.11.0+cu128",
+  "timm": "1.0.32"
+}

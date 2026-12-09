@@ -1,0 +1,6 @@
+cpsc4710||interactive,normal||||
+PARTITION TIMELIMIT GRES NODES STATE
+education_gpu 1-00:00:00 gpu:a40:4(S:0-1) 1 mix-
+education_gpu 1-00:00:00 gpu:rtx_5000_ada:4(S:0-1) 3 mix-
+education_gpu 1-00:00:00 gpu:a5000:4(S:0-1) 7 mix-
+education_gpu 1-00:00:00 gpu:a5000:4(S:0-1) 1 down*
