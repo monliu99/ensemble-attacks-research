@@ -1,7 +1,7 @@
 # Running on Bouchet
 
 Everything is built and tested on a laptop first. Bouchet runs only two things: a ~10-minute
-**timing test** (issue #8) and later **one job array** with all 271 coalitions (issues #2 and #9).
+**timing test** (issue #8) and later **one GPU job** with all 271 coalitions (issues #2 and #9).
 Connect through OnDemand (cpsc4710.ycrc.yale.edu, YaleSecure or VPN) and open a shell.
 
 ## 1. One-time setup (~15 min, mostly downloads; the weight download runs on a compute node)
@@ -44,7 +44,7 @@ $PY -m pytest -m "not slow" -q             # ~10 s on CPU; expect all passed
 There is no separate offline check: the timing job loads every model with `HF_HUB_OFFLINE=1`
 first thing, so a missing download fails it within a minute.
 
-**Account and limits** (send this output to Claude; it decides how many array tasks to use):
+**Account and limits** (send this output to Claude; it sizes the full run):
 
 ```bash
 sacctmgr -nP show assoc user=$USER format=account,partition,qos,maxjobs,maxsubmit,maxwall,grptres
@@ -77,26 +77,28 @@ git commit -m "Timing test on Bouchet (refs #8)"
 git push
 ```
 
-`clean_preds.npz` doubles as the pre-step for the big run, so the job array can start right after.
+`clean_preds.npz` doubles as the pre-step for the big run, so the full coalition job can start right after.
 
 ## 4. All coalitions (issues #2 and #9)
 
 Measured on 2026-12-09 (RTX A5000): ~12 GPU-h for all 271 coalitions (255 main + 16 with the
-useless model). `slurm/coalitions.sbatch` splits them into 12 tasks of ~1 GPU-h, at most 6 at once.
+useless model). The education_gpu QOS allows only **1 submitted job and 1 GPU per user, max 1 day**
+(an array fails with `QOSMaxSubmitJobPerUserLimit`), so `slurm/coalitions.sbatch` is one job on one
+GPU: ~12-15 h. While it runs you cannot submit anything else to education_gpu.
 
 ```bash
-export PY=~/project_cpsc4710/$USER/venvs/project/bin/python   # the Python from step 1; a new shell forgets PY
+export PY=~/project_cpsc4710/$USER/venvs/project/bin/python   # the Python from step 1 (or the shared .venv if that worked); a new shell forgets PY
 source scripts/env.sh
 mkdir -p logs
-JOB=$(sbatch --parsable --account=cpsc4710 --export=ALL,PY=$PY slurm/coalitions.sbatch); echo "array $JOB"
-squeue -u $USER                                   # wait until the array is gone
+JOB=$(sbatch --parsable --account=cpsc4710 --export=ALL,PY=$PY slurm/coalitions.sbatch); echo "job [$JOB]"
+squeue -u $USER                                   # wait until the job is gone
 ls results/coalitions/*.npz | wc -l               # expect 271
-grep -li -E "error|killed|cancelled|oom|traceback|missing" logs/coalitions-${JOB}_*.out   # expect nothing
+grep -li -E "error|killed|cancelled|oom|traceback|missing" logs/coalitions-${JOB}.out   # expect nothing
 ```
 
 If fewer than 271 files exist (timeout, out of memory, node failure), resubmit the same `JOB=$(sbatch ...)`
-line: finished coalitions are skipped, and the grep then checks only the new job's logs. To rerun one
-task only, add `--array=<id>`; if a log shows `CUDA out of memory`, add `BATCH_SIZE=8` to `--export`.
+line: finished coalitions are skipped, and the grep then checks only the new job's log. If the log shows
+`CUDA out of memory`, add `BATCH_SIZE=8` to `--export`.
 Then push the results (only the `.npz` files: a task killed mid-write can leave a `.tmp` behind):
 
 ```bash
