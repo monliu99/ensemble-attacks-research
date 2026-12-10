@@ -40,3 +40,6 @@ course-docs/
 results/smoke/
 .pytest_cache/
 logs/
+
+# NeurIPS template originals (report/ keeps only the .sty it needs)
+report/template/
