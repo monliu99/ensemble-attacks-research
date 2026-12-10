@@ -43,3 +43,6 @@ logs/
 
 # NeurIPS template originals (report/ keeps only the .sty it needs)
 report/template/
+
+# Reruns of the attacks (README section 3); the committed results/ stay the reference
+results_rerun/

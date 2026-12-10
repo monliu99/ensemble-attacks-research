@@ -80,17 +80,21 @@ pytest -m slow           # real attacks with tiny models end to end, ~2 min on a
 ### 3. Rerunning the attacks (GPU)
 
 The 271 coalitions took 9.7 GPU-hours on one NVIDIA A40 (`results/timing.json` estimated 12.2 on an RTX A5000).
-On any single CUDA GPU with at least 24 GB:
+The committed `results/` already holds every coalition, so write a rerun to a separate folder; otherwise
+`run_coalitions.py` finds all 271 files and skips them. On any single CUDA GPU with at least 24 GB:
 
 ```bash
 bash scripts/fetch_data.sh                              # dataset + class names into data/ (not committed)
 python scripts/cache_weights.py --pool full             # 14 pretrained models (~2.5 GB) from the Hugging Face Hub
-python scripts/timing.py --pool full                    # clean predictions + cost estimate (~10 min)
-python scripts/run_coalitions.py --pool full --game all --device cuda --batch-size 16
+python scripts/timing.py --pool full --out results_rerun --batch-size 16      # clean predictions + cost estimate (~10 min)
+python scripts/run_coalitions.py --pool full --game all --device cuda --batch-size 16 --out results_rerun
+python scripts/bootstrap_report.py --results results_rerun                    # then compare with results/analysis/
+python scripts/stress_test.py --results results_rerun
+python scripts/make_figures.py --analysis results_rerun/analysis --out results_rerun/figures
 ```
 
-`run_coalitions.py` skips coalitions whose result file already exists, so an interrupted run resumes where it
-stopped. To run it on a Slurm cluster (one job, offline compute nodes), follow `docs/bouchet.md`.
+`run_coalitions.py` skips coalitions whose result file already exists in `--out`, so an interrupted run resumes
+where it stopped. To run it on a Slurm cluster (one job, offline compute nodes), follow `docs/bouchet.md`.
 
 GPU arithmetic is not bit-for-bit deterministic: rerunning the same attack on a different GPU changed per-target
 fooling rates by up to 1.7 percentage points in our runs. The bootstrap intervals cover image sampling only.

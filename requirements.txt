@@ -8,3 +8,4 @@ scipy
 pillow
 matplotlib
 pytest
+pandas  # dataset EDA only (20261021_project-proposal/proposal/eda/eda.py)
