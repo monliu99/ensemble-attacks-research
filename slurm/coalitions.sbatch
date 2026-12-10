@@ -6,7 +6,7 @@
 # Why one job: the education_gpu QOS (part_education_gpu) allows 1 submitted job and 1 GPU per
 # user, max 1 day (job arrays are rejected with QOSMaxSubmitJobPerUserLimit).
 # Sizing (results/timing.json, RTX A5000, the slowest GPU there): ~12.2 GPU-h at batch 32,
-# so 24 h leaves room for batch 16. Batch 16, not 32: batch 32 peaked at 21.8 GB on the 24 GB
+# so 24 h leaves room for batch 16. Batch 16, not 32: batch 32 peaked at 21,844 MiB on the 24 GB
 # A5000. Batch size does not change results (per-image loss and normalization).
 #
 # Resumable: finished coalitions are skipped, so after a timeout or crash just resubmit.

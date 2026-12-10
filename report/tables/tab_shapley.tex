@@ -1,0 +1,25 @@
+\begin{table}[h]
+  \caption{Shapley value of every surrogate on every target, with its standalone fooling rate in
+  parentheses. The largest half-width of any 95\% interval is 0.010. The last row is the sum of the
+  Shapley values, which equals the full ensemble's fooling rate (efficiency).}
+  \label{tab:shapley}
+  \centering
+  \footnotesize
+  \setlength{\tabcolsep}{3pt}
+  \begin{tabular}{lcccccc}
+    \toprule
+    Surrogate & ResNet-152 & EfficientNet-B0 & ConvNeXt-T & PiT-S & BEiT-B & ResMLP-12 \\
+    \midrule
+    ResNet-50 & 0.274 (0.894) & 0.162 (0.678) & 0.127 (0.433) & 0.104 (0.351) & 0.074 (0.230) & 0.092 (0.449) \\
+    VGG-16 & 0.138 (0.595) & 0.169 (0.710) & 0.124 (0.465) & 0.086 (0.331) & 0.042 (0.178) & 0.082 (0.426) \\
+    DenseNet-121 & 0.215 (0.774) & 0.174 (0.717) & 0.137 (0.477) & 0.121 (0.409) & 0.092 (0.266) & 0.109 (0.524) \\
+    Inception-v3 & 0.066 (0.407) & 0.073 (0.439) & 0.051 (0.253) & 0.036 (0.207) & 0.014 (0.126) & 0.027 (0.259) \\
+    ViT-B/16 & 0.068 (0.393) & 0.083 (0.464) & 0.083 (0.336) & 0.117 (0.404) & 0.256 (0.657) & 0.140 (0.659) \\
+    DeiT-S & 0.092 (0.485) & 0.121 (0.601) & 0.113 (0.462) & 0.226 (0.707) & 0.198 (0.538) & 0.234 (0.934) \\
+    Swin-T & 0.051 (0.320) & 0.095 (0.465) & 0.216 (0.654) & 0.123 (0.421) & 0.096 (0.276) & 0.099 (0.483) \\
+    Mixer-B/16 & 0.058 (0.350) & 0.082 (0.453) & 0.098 (0.367) & 0.121 (0.407) & 0.104 (0.286) & 0.179 (0.744) \\
+    \midrule
+    Sum & 0.963 & 0.959 & 0.949 & 0.933 & 0.877 & 0.961 \\
+    \bottomrule
+  \end{tabular}
+\end{table}

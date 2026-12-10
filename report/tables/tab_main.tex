@@ -1,0 +1,26 @@
+\begin{table}[t]
+  \caption{Main results per target. \emph{All 8}: fooling rate of the equal-weight ensemble of all eight
+  surrogates. \emph{Best single}: the strongest surrogate on its own (the standalone baseline).
+  \emph{Spearman $\rho$}: rank agreement between the eight surrogates' Shapley values and their standalone
+  fooling rates. \emph{Held-out family}: the same agreement between Shapley values in the subgame without
+  the target's own family (number of surrogates left) and in the full game. \emph{Random model}: Shapley value
+  of a random-init ResNet-50 in a five-player subgame. Brackets are 95\% bootstrap intervals over images
+  (2,000 resamples). Mean within-target $\rho$ = 0.98 [0.93, 0.99];
+  pooled over all 48 surrogate--target pairs, $\rho$ = 0.83 [0.80, 0.86].}
+  \label{tab:main}
+  \centering
+  \footnotesize
+  \setlength{\tabcolsep}{3pt}
+  \begin{tabular}{lccccc}
+    \toprule
+    Target & All 8 & Best single & Spearman $\rho$ & Held-out family & Random model \\
+    \midrule
+    ResNet-152 (CNN) & 0.963 & ResNet-50, 0.894 & 0.98 [0.98, 1.00] & 1.00 (4) & +0.014 [+0.009, +0.019] \\
+    EfficientNet-B0 (CNN) & 0.959 & DenseNet-121, 0.717 & 1.00 [0.85, 1.00] & 0.80 (4) & +0.009 [+0.002, +0.016] \\
+    ConvNeXt-T (CNN) & 0.949 & Swin-T, 0.654 & 0.93 [0.80, 0.98] & 1.00 (4) & $-$0.019 [$-$0.026, $-$0.012] \\
+    PiT-S (Transformer) & 0.933 & DeiT-S, 0.707 & 0.98 [0.81, 1.00] & 1.00 (5) & $-$0.019 [$-$0.026, $-$0.012] \\
+    BEiT-B (Transformer) & 0.877 & ViT-B/16, 0.657 & 1.00 [0.93, 1.00] & 1.00 (5) & $-$0.018 [$-$0.025, $-$0.011] \\
+    ResMLP-12 (MLP) & 0.961 & DeiT-S, 0.934 & 1.00 [0.98, 1.00] & 1.00 (7) & $-$0.009 [$-$0.014, $-$0.003] \\
+    \bottomrule
+  \end{tabular}
+\end{table}

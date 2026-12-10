@@ -1,0 +1,177 @@
+\documentclass{article}
+
+\PassOptionsToPackage{numbers, compress}{natbib}
+\usepackage[main, final]{neurips_2026}
+
+\usepackage[utf8]{inputenc} % allow utf-8 input
+\usepackage[T1]{fontenc}    % use 8-bit T1 fonts
+\usepackage{hyperref}       % hyperlinks
+\usepackage{url}            % simple URL typesetting
+\usepackage{booktabs}       % professional-quality tables
+\usepackage{amsfonts}       % blackboard math symbols
+\usepackage{microtype}      % microtypography
+\usepackage{xcolor}         % colors
+\usepackage{graphicx}
+\usepackage{amsmath}
+
+% Placeholder for Connor's parts; delete the macro once they are filled in.
+\newcommand{\connor}[1]{\textcolor{red}{[Connor: #1]}}
+
+\title{Which Surrogates Matter? What Drives Success in\\Ensemble Transfer Attacks}
+
+\author{%
+  Connor Kilrain \And Mo Liu
+}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+  Transfer attacks craft adversarial examples on an ensemble of public ``surrogate'' models in the hope that they also fool an unseen target, yet surrogates are usually picked ad hoc. We study what drives the success of such ensemble attacks on ImageNet classifiers, each team member examining a different driver on a shared pipeline. Direction A values each surrogate with exact Shapley values: it attacks all 255 subsets of eight CNN, Transformer, and MLP surrogates and scores every attack on six held-out targets. Contrary to its hypothesis, Shapley values rank the surrogates almost exactly as their standalone fooling rates do (mean Spearman $\rho=0.98$), and the ranking holds when the target's own architecture family is removed from the pool. What Shapley values add is the size of each model's credit. Every pair of surrogates is redundant, so no surrogate earns as much as 30\% of the ensemble's success, and a randomly initialized network is not a neutral member. \connor{one sentence on Direction B and its main result.}
+\end{abstract}
+
+\section{Problem Definition}
+
+\textbf{Setting.} An attacker wants to fool a deployed image classifier (the \emph{target}) whose weights and gradients are hidden. In a \emph{transfer attack}, the attacker crafts a small perturbation against public white-box \emph{surrogate} models and hopes it transfers. Attacking an ensemble of surrogates at once transfers far better than attacking a single one \citep{liu2017delving, dong2018boosting}. The base models we study are pretrained ImageNet classifiers from three architecture families (CNNs, Vision Transformers, and MLPs).
+
+\textbf{Problem and motivation.} The problem is which surrogates belong in the ensemble, and why. Surrogates are not interchangeable: their gradients often conflict \citep{liu2017delving, xiong2022svre}, adversarial examples transfer poorly between CNNs and Vision Transformers \citep{mahmood2021robustness}, and each extra surrogate adds a forward and backward pass at every attack step. Knowing which public models make potent surrogates tells model owners how exposed a deployed model is, makes red-teaming cheaper, and helps explain why ensemble attacks work.
+
+\textbf{Goal.} We aim to understand what makes an ensemble of surrogates transfer well. We share one attack pipeline, model pool, and metric, and each study a different angle. Direction A (Mo Liu) asks how much each surrogate, and each pair of surrogates, contributes to an ensemble attack's success on unseen targets. Its hypothesis was that a surrogate's value in an ensemble depends more on what it adds to the others than on its standalone strength. If so, ranking surrogates by Shapley value would differ noticeably from ranking them by how well each transfers alone. \connor{your research question(s) for Direction B.}
+
+\section{Relevance to Trustworthy Aspects}
+
+\textbf{Adversarial robustness (primary).} We \emph{evaluate} ensemble transfer attacks against held-out models and \emph{extend} them with credit assignment, identifying which public models are the most dangerous stand-ins for a deployed model. \textbf{Explainability (secondary).} Direction A \emph{applies} Shapley values (Lecture~5), usually used to attribute a prediction to input features \citep{lundberg2017unified}, to attribute an attack's success to the models that produced it, and uses Shapley interaction values to explain which models overlap.
+
+\section{Related Work}
+
+\textbf{Ensemble attacks.} \citet{liu2017delving} showed that adversarial examples crafted on an equal-weight ensemble transfer far better than single-model ones; this is our baseline setting. \citet{dong2018boosting} added momentum to iterative attacks (MI-FGSM) and found that fusing the surrogates' logits works best, which we adopt as our attack. \citet{xiong2022svre} (SVRE) reduce the variance among surrogates' gradients, and \citet{chen2023adaea} (AdaEA) adaptively reweight CNN and ViT surrogates at each step. Both change \emph{how} a fixed set is combined, whereas we ask \emph{which} surrogates matter. \citet{mahmood2021robustness} found that adversarial examples rarely transfer between CNNs and ViTs, which motivates our cross-family pool and stress test.
+
+\textbf{Shapley values and explanations.} \citet{shapley1953value} defined the unique payoff allocation satisfying efficiency, symmetry, dummy, and additivity. SHAP \citep{lundberg2017unified} uses it to attribute predictions to input features, and Data Shapley \citep{ghorbani2019data} uses it to value individual training points; we use it to value models instead. \citet{grabisch1999axiomatic} defined the Shapley interaction index, which we use for pairs.
+
+\textbf{Closest work.} SEAA \citep{wang2024seaa} computes Shapley values of four CNN surrogates at every attack step to reweight them, using the one-step loss increase on a rotating \emph{surrogate} as the payoff, which measures fit to the ensemble rather than transfer. Direction A instead uses success on \emph{held-out} targets as the payoff, treats the Shapley values as the finding, spans three architecture families, and adds pairwise interactions.
+
+\section{Proposed Approach}
+
+\subsection{Shared setup}
+
+\textbf{Attack.} We study untargeted $L_\infty$ attacks with budget $\epsilon=16/255$ against a black-box target. For an ensemble $S$ with logits $z_i$, MI-FGSM \citep{dong2018boosting} increases the fused-logit loss $\mathcal{L}(x)=\mathrm{CE}\big(\frac{1}{|S|}\sum_{i\in S} z_i(x),\, y\big)$ by iterating
+\begin{equation*}
+  g_{k+1} = \mu\, g_k + \frac{\nabla_x \mathcal{L}(x_k)}{\lVert \nabla_x \mathcal{L}(x_k) \rVert_1},\qquad
+  x_{k+1} = \Pi_{\epsilon}\big(x_k + \alpha\, \mathrm{sign}(g_{k+1})\big),
+\end{equation*}
+with $T=10$ iterations, step $\alpha=\epsilon/T$, and momentum $\mu=1$, where $\Pi_\epsilon$ projects onto the $\epsilon$-ball and the valid pixel range. This is the iterative FGSM (PGD) attack from Lecture~8 with a momentum term, and with gradients taken through several surrogates at once (the lecture's ``ensemble of models'' transfer attack).
+
+\textbf{Models and metric.} We use pretrained ImageNet classifiers from \texttt{timm} \citep{wightman2019timm}, each wrapped with differentiable resizing and its own normalization (Table~\ref{tab:models}). The fooling rate $\mathrm{FR}_t$ on target $t$ is the share of images, among those $t$ classifies correctly when clean, that $t$ misclassifies after the attack. The targets stand in for the unseen black box: they are never used to build an attack, only to score it.
+
+\input{tables/tab_models}
+
+\textbf{Dataset.} We use the NIPS 2017 Adversarial Learning Development Set \citep{kurakin2018competition}, the standard ``ImageNet-compatible'' benchmark for transfer attacks \citep{dong2018boosting, xiong2022svre, wang2024seaa}. It has 1,000 Flickr photos ($299\times299$ RGB, no duplicates), each labeled with an ImageNet class and not drawn from ImageNet itself. Only 430 of the 1,000 classes appear, none more than five times. Objects and scenes make up 79.6\% of images (60.2\% of the label space) while dog breeds are 1.1\% (11.8\%), so our results mainly reflect object categories (Appendix Figure~\ref{fig:eda}). Labels use the 1001-class Inception convention, so the ImageNet class is the stored label minus one; we checked this on samples, since an off-by-one error would silently corrupt every result.
+
+\subsection{Direction A (Mo Liu): Shapley valuation of surrogates}\label{sec:dirA}
+
+\textbf{The game.} The players are the $n=8$ surrogates $N$. For target $t$, a coalition $S\subseteq N$ earns $v_t(S)=\mathrm{FR}_t$ of the attack crafted on $S$, with $v_t(\emptyset)=0$. Surrogate $i$'s Shapley value is its average marginal contribution,
+\begin{equation*}
+  \phi_i(v_t) = \sum_{S\subseteq N\setminus\{i\}} \frac{|S|!\,(n-|S|-1)!}{n!}\,\big[v_t(S\cup\{i\}) - v_t(S)\big],
+\end{equation*}
+and the Shapley values add up to the full ensemble's fooling rate, $\sum_i \phi_i(v_t)=v_t(N)$ (efficiency). The Shapley interaction index $I_{ij}$ \citep{grabisch1999axiomatic} averages $v_t(S\cup\{i,j\})-v_t(S\cup\{i\})-v_t(S\cup\{j\})+v_t(S)$ over coalitions in the same way; it is positive for complementary pairs and negative for redundant ones.
+
+\textbf{Computation.} Eight surrogates give 255 non-empty coalitions. I attack once per coalition and score every result on all six targets, so one table of fooling rates yields six exact games. Because Shapley values and interactions are linear in the table, I compute them as fixed weight matrices applied to it.
+
+\textbf{Uncertainty.} I bootstrap over images with no new attacks. Each of 2,000 resamples redraws the 1,000 images with replacement and recomputes every fooling rate, Shapley value, interaction, and rank correlation on the same draw, which keeps comparisons between quantities paired. I report 95\% percentile intervals.
+
+\textbf{Baseline and hypothesis test.} The baseline is each surrogate's standalone fooling rate $v_t(\{i\})$, the obvious way to pick surrogates. Within each target, I compute the Spearman correlation $\rho$ between the eight Shapley values and the eight standalone rates; a low $\rho$ would support the hypothesis. I also report $\rho$ pooled over all 48 surrogate--target pairs, as planned in the proposal, but pooling mixes targets of very different difficulty, so the within-target $\rho$ is the cleaner test.
+
+\textbf{Ablations.} (1) \emph{Held-out-family stress test:} for each target, I restrict the game to surrogates from other families (e.g., no Transformer surrogates against PiT-S and BEiT-B) and compare the ranking with the full game. These subgames are sub-tables of the main game and need no new attacks. (2) \emph{Useless-model baseline:} I add a randomly initialized ResNet-50 to a five-player subgame with ResNet-50, Inception-v3, ViT-B/16, and Mixer-B/16, which needs 16 extra attacks. A random network is not a true Shapley dummy, because averaging its logits still changes the ensemble's gradient. I therefore report its value as a baseline, and I check the efficiency and dummy properties exactly on synthetic games with known answers (unit tests).
+
+\subsection{Direction B (Connor Kilrain)}
+
+\connor{one or two paragraphs on your direction: question, ensembles compared, how it uses the shared attack and targets, and your metrics and statistics.}
+
+\section{Experiments}
+
+\subsection{Feasibility and sanity checks}\label{sec:feas}
+
+Every pretrained model classifies 86.7--96.6\% of the images correctly when clean, and the random ResNet-50 scores 0.3\% (Table~\ref{tab:models}), which rules out label and normalization errors. All 271 attacks for Direction A (255 coalitions and 16 with the random model) ran on one NVIDIA A40 in 9.7 GPU-hours, against an estimate of 12.2 from a timing test on an RTX A5000. Efficiency holds to numerical precision ($\max_t |\sum_i \phi_i - v_t(N)| = 3.3\times10^{-16}$). No Shapley value's 95\% interval is wider than $\pm0.011$, so on every target the intervals separate the top-ranked surrogates from the bottom-ranked ones.
+
+\subsection{Direction A results}\label{sec:resA}
+
+\input{tables/tab_main}
+
+\textbf{Ensembles beat the standalone baseline.} The ensemble of all eight surrogates fools 87.7--96.3\% of each target's correctly classified images. It beats the best single surrogate on every target, by 2.7 points on ResMLP-12 up to 29.5 points on ConvNeXt-T (Table~\ref{tab:main}).
+
+\textbf{Shapley values rank surrogates like standalone strength.} Within each target, the Shapley ranking and the standalone ranking agree almost exactly, with $\rho$ between 0.93 and 1.00 (mean 0.98, 95\% interval 0.93--0.99). Only 7 of the 48 surrogate positions change, and none moves by more than two places; the largest move is ResNet-50 on ConvNeXt-T, from fifth alone to third by Shapley value (Appendix Figure~\ref{fig:scatter}). The pooled $\rho$ is lower (0.83), because target difficulty moves the standalone rates a lot while efficiency pins each target's Shapley values to a total of 0.88--0.96. The hypothesis is therefore not supported: on this pool, a cheap standalone test ranks surrogates as well as 255 attacks do.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/fig_shapley.pdf}
+  \caption{Shapley value of each surrogate (bars, with 95\% intervals) next to its standalone fooling rate (dots), on one fooling-rate axis. The gap between bar and dot is the credit a surrogate loses to overlap with the others.}
+  \label{fig:shapley}
+\end{figure}
+
+\textbf{Every surrogate pair is redundant.} What Shapley values add is the size of each surrogate's credit (Figure~\ref{fig:shapley}). ResNet-50 alone fools ResNet-152 on 89.4\% of images, but its Shapley value is 0.274, i.e., 28\% of the ensemble's 0.963, and no surrogate earns more than 29.2\% of the ensemble's success on any target. The interactions explain why: all 168 pair interactions (28 pairs on six targets) are negative, and 167 of their intervals lie entirely below zero, so no pair of surrogates is complementary. The most redundant pairs are ResNet-50 with DenseNet-121 ($-10.0$ points on average over targets) and DeiT-S with Mixer-B/16 ($-9.8$), and the least redundant pair is Inception-v3 with Mixer-B/16 ($-3.2$; Figure~\ref{fig:interactions}).
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.5\linewidth]{figures/fig_interactions.pdf}
+  \caption{Pair interaction $I_{ij}$ averaged over the six targets, in fooling-rate points. Every pair is redundant.}
+  \label{fig:interactions}
+\end{figure}
+
+\textbf{Ablation 1: the ranking survives without the target's family.} When the target's own family is removed from the pool, the subgame ranks the remaining surrogates exactly as the full game does on five of six targets ($\rho=1.00$). On EfficientNet-B0, ViT-B/16 and Mixer-B/16 swap places ($\rho=0.80$, interval 0.40--1.00).
+
+\textbf{Ablation 2: a random network is not a neutral member.} On its own, the random ResNet-50 fools only 0.4--2.9\% of images. Inside an ensemble, its Shapley value ranges from $+1.4$ points on ResNet-152 to $-1.9$ points on ConvNeXt-T and PiT-S, and its interval excludes zero on every target (Table~\ref{tab:main}). It helps slightly against two CNN targets and hurts against the other four, which fits the mechanism in Section~\ref{sec:dirA}: averaging in a random network's logits shifts the ensemble's gradient rather than adding nothing. The effect is small, though, and close in size to the run-to-run GPU noise measured below. The criterion I set in the proposal (dummy credit under one point) would fail on four targets, so I report the random network as a useless-model baseline rather than a dummy.
+
+\textbf{Consistency across directions.} Thirteen coalitions appear in both directions and were attacked independently on different GPUs. Clean predictions match exactly, and fooling rates differ by 0.5 points on average and 1.7 at most. That noise is small next to the main Shapley values and interactions, but comparable to the random network's effect, and the bootstrap intervals cover image sampling only, not this noise.
+
+\subsection{Direction B results}
+
+\connor{your results: tables or figures against at least one baseline, metrics, and analysis or ablation.}
+
+\section{Conclusion}
+
+\textbf{Summary.} Direction A expected Shapley values to reorder the surrogates, but they rank them almost exactly as standalone fooling rates do, including with the target's own family held out. What the Shapley values do show is how much the surrogates overlap, since every pair is redundant and no surrogate earns 30\% of an ensemble's success. \connor{one or two sentences on Direction B.}
+
+\textbf{Implications.} For a defender or red-teamer, a single standalone attack per public model is likely enough to rank which models are the most dangerous stand-ins for a deployed one, which is far cheaper than valuing every coalition. Because surrogates overlap so much, adding models to an ensemble gives diminishing returns, and an unhelpful model is not free, since it can pull the shared gradient off course.
+
+\textbf{Limitations.} The findings come from one attack (MI-FGSM with equal-weight logit fusion), one budget, untargeted attacks only, eight surrogates, six targets, and 1,000 images that over-represent objects and scenes. Exact Shapley values need $2^n-1$ attacks, which is affordable at $n=8$ but not much beyond without sampling. The bootstrap intervals ignore GPU noise, although the consistency check suggests it is small.
+
+\section*{Contributions}
+
+\textbf{Mo Liu} built the shared attack pipeline (data loading and label check, model wrappers, MI-FGSM, result files). Mo also carried out Direction A (Sections~\ref{sec:dirA}, \ref{sec:feas}, and~\ref{sec:resA}). That covers all 271 coalition attacks on Yale's Bouchet cluster and the Shapley, bootstrap, and stress-test analysis. \textbf{Connor Kilrain} \connor{your contribution.} Mo Liu used AI assistance (Claude) for coding, analysis, and drafting. \connor{your AI-use statement, if any.}
+
+\section*{Reproducibility}
+
+Code, raw results, and instructions are at \url{https://github.com/monliu99/ensemble-attacks-research}. Every table and figure in Direction A is regenerated from the committed results in about 15 seconds on a CPU (\texttt{README.md}, Section 1). The full set of attacks can be rerun on one GPU with the commands in Section 3 of the README.
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\clearpage
+\appendix
+
+\section{All Shapley values}
+
+\input{tables/tab_shapley}
+
+\section{Shapley value against standalone strength}
+
+\begin{figure}[!h]
+  \centering
+  \includegraphics[width=\linewidth]{figures/fig_phi_vs_alone.pdf}
+  \caption{Shapley value against standalone fooling rate, one panel per target, with the within-target Spearman $\rho$ and its 95\% interval.}
+  \label{fig:scatter}
+\end{figure}
+
+\clearpage
+\section{Dataset analysis}
+
+\begin{figure}[!h]
+  \centering
+  \includegraphics[width=\linewidth]{figures/eda_samples.pdf}\\[2pt]
+  \includegraphics[width=\linewidth]{figures/eda_stats.pdf}
+  \caption{Exploratory analysis of the 1,000 images. Top: random samples with their ImageNet class names. (a) Only 430 of the 1,000 classes appear, each with at most five images. (b) Objects and scenes are over-represented and dog breeds under-represented relative to the ImageNet label space. (c) Per-channel pixel intensities; dashed lines mark the ImageNet normalization means, and the spikes at 0 and 1 are saturated pixels.}
+  \label{fig:eda}
+\end{figure}
+
+\end{document}

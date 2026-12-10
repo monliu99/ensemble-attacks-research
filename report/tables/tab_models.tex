@@ -1,0 +1,17 @@
+\begin{table}[t]
+  \caption{Model pool, with clean top-1 accuracy (\%) on the 1,000 images. Targets are never used to craft
+  an attack. The random-init ResNet-50 used as a useless-model baseline scores 0.3\%.}
+  \label{tab:models}
+  \centering
+  \small
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular}{p{0.11\linewidth}p{0.47\linewidth}p{0.36\linewidth}}
+    \toprule
+    Family & Surrogates (8) & Held-out targets (6) \\
+    \midrule
+    CNN & ResNet-50 (92.8), VGG-16 (86.7), DenseNet-121 (92.4), Inception-v3 (95.1) & ResNet-152 (94.6), EfficientNet-B0 (94.0), ConvNeXt-T (96.2) \\
+    Transformer & ViT-B/16 (95.1), DeiT-S (94.3), Swin-T (95.3) & PiT-S (94.6), BEiT-B (96.6) \\
+    MLP & Mixer-B/16 (87.3) & ResMLP-12 (92.8) \\
+    \bottomrule
+  \end{tabular}
+\end{table}

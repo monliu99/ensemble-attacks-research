@@ -54,7 +54,18 @@ python scripts/shapley_table.py      # point estimates, efficiency check, useles
 python scripts/bootstrap_report.py   # -> results/analysis/{shapley_ci,interactions_ci,rank_correlation,null_model_ci}.csv
 python scripts/stress_test.py        # -> results/analysis/stress_{phi,rho}.csv
 python scripts/make_figures.py       # -> results/figures/fig_{shapley,interactions,phi_vs_alone}.{pdf,png}
+python scripts/make_tables.py        # -> report/tables/*.tex, and copies the figures into report/figures/
 ```
+
+The report's cross-direction consistency note compares our runs with Direction B's on the coalitions both ran:
+
+```bash
+mkdir -p /tmp/dirb && git archive origin/architechure results/architecture | tar -x -C /tmp/dirb
+python scripts/consistency_check.py --other /tmp/dirb/results/architecture   # -> results/analysis/consistency.csv
+```
+
+Build the PDF from `report/` with `pdflatex main && bibtex main && pdflatex main && pdflatex main`, or upload the
+folder to Overleaf as is.
 
 The bootstrap is seeded (`--seed 0`, 2,000 image resamples), so reruns reproduce the committed CSVs exactly.
 
@@ -67,6 +78,8 @@ The bootstrap is seeded (`--seed 0`, 2,000 image resamples), so reruns reproduce
 | Random-init model baseline | `results/analysis/null_model_ci.csv` |
 | Held-out-family stress test | `results/analysis/stress_phi.csv`, `stress_rho.csv` |
 | Figures | `results/figures/` |
+| Report tables | `report/tables/*.tex` (from `make_tables.py`) |
+| Cross-direction consistency (13 shared coalitions) | `results/analysis/consistency.csv` |
 | Dataset statistics | `20261021_project-proposal/proposal/eda/dataset_stats.md` |
 
 ### 2. Tests
