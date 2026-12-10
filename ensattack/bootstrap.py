@@ -72,3 +72,27 @@ def spearman(a: np.ndarray, b: np.ndarray) -> np.ndarray:
     denom = np.sqrt((ra**2).sum(axis=-1) * (rb**2).sum(axis=-1))
     num = (ra * rb).sum(axis=-1)
     return np.divide(num, denom, out=np.full(np.shape(num), np.nan), where=denom > 0)
+
+
+def load_game(results_dir, n_boot: int = 2000, seed: int = 0) -> dict:
+    """Point and bootstrap game tables for a finished results folder.
+
+    Returns pool, surrogate names, target names, v [T, 2^bits] and vb [B, T, 2^bits]
+    (bits = surrogates + the null model; coalitions never run are NaN).
+    """
+    from pathlib import Path
+
+    from .evaluate import game_tables
+    from .models import POOLS
+    from .results import load_npz, load_runs
+
+    meta, clean = load_npz(Path(results_dir) / "clean_preds.npz")
+    pool = POOLS[meta["pool"]]
+    n_bits = pool.null_bit + 1
+    runs = load_runs(results_dir)
+    f, correct = fooled_matrix(clean["target_preds"], runs, clean["labels"], n_bits)
+    v = point_tables(f, correct)
+    if not np.allclose(v, game_tables(clean["target_preds"], runs, clean["labels"], n_bits), equal_nan=True):
+        raise AssertionError("bootstrap point tables disagree with evaluate.game_tables")
+    return {"pool": pool, "names": [s.name for s in pool.surrogates], "targets": meta["targets"],
+            "v": v, "vb": bootstrap_tables(f, correct, n_boot=n_boot, seed=seed)}

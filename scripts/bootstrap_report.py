@@ -30,11 +30,7 @@ import numpy as np  # noqa: E402
 
 from scipy.stats import rankdata  # noqa: E402
 
-from ensattack.bootstrap import (bootstrap_tables, fooled_matrix, percentile_interval, point_tables,  # noqa: E402
-                                 spearman)
-from ensattack.evaluate import game_tables  # noqa: E402
-from ensattack.models import POOLS  # noqa: E402
-from ensattack.results import load_npz, load_runs  # noqa: E402
+from ensattack.bootstrap import load_game, percentile_interval, spearman  # noqa: E402
 from ensattack.shapley import interaction_values, restrict, shapley_values  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -62,17 +58,9 @@ def main():
     out = args.out or args.results / "analysis"
     out.mkdir(parents=True, exist_ok=True)
 
-    meta, clean = load_npz(args.results / "clean_preds.npz")
-    pool = POOLS[meta["pool"]]
-    names, targets = [s.name for s in pool.surrogates], meta["targets"]
-    n, n_bits = len(names), pool.null_bit + 1
-    runs = load_runs(args.results)
-
-    f, correct = fooled_matrix(clean["target_preds"], runs, clean["labels"], n_bits)
-    v = point_tables(f, correct)
-    reference = game_tables(clean["target_preds"], runs, clean["labels"], n_bits)
-    assert np.allclose(v, reference, equal_nan=True), "bootstrap point tables disagree with evaluate.game_tables"
-    vb = bootstrap_tables(f, correct, n_boot=args.n_boot, seed=args.seed)
+    game = load_game(args.results, n_boot=args.n_boot, seed=args.seed)
+    pool, names, targets, v, vb = game["pool"], game["names"], game["targets"], game["v"], game["vb"]
+    n = len(names)
 
     try:
         main_v, main_b = restrict(v, list(range(n))), restrict(vb, list(range(n)))

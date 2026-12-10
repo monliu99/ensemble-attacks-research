@@ -84,7 +84,7 @@ def test_guards_zero_denominator_and_constant_input():
     assert np.isnan(rho[0]) and rho[1] == pytest.approx(-1.0)
 
 
-def test_report_script_end_to_end_on_a_synthetic_results_folder(tmp_path):
+def test_analysis_scripts_end_to_end_on_a_synthetic_results_folder(tmp_path):
     """Tiny pool: 3 surrogates (bits 0-2), null model at bit 3 with partners at bits 0 and 1."""
     import csv
     import subprocess
@@ -128,3 +128,16 @@ def test_report_script_end_to_end_on_a_synthetic_results_folder(tmp_path):
         for row in table:
             lo, hi = (row.get("lo") or row.get("phi_lo")), (row.get("hi") or row.get("phi_hi"))
             assert np.isfinite(float(lo)) and np.isfinite(float(hi)) and float(lo) <= float(hi), (name, row)
+
+    # stress test: both tiny targets are CNNs, so only deit_tiny survives (rho undefined -> NaN, not a crash)
+    subprocess.run([sys.executable, str(root / "scripts/stress_test.py"), "--results", str(tmp_path),
+                    "--n-boot", "20"], capture_output=True, text=True, check=True)
+    stress = read("stress_phi.csv")
+    assert {r["surrogate"] for r in stress} == {"deit_tiny"} and len(stress) == n_targets
+    assert all(r["rho_vs_full"] == "nan" for r in read("stress_rho.csv"))
+
+    figs = tmp_path / "figures"
+    subprocess.run([sys.executable, str(root / "scripts/make_figures.py"), "--analysis", str(tmp_path / "analysis"),
+                    "--out", str(figs), "--pool", "tiny"], capture_output=True, text=True, check=True)
+    for stem in ("fig_shapley", "fig_interactions", "fig_phi_vs_alone"):
+        assert (figs / f"{stem}.pdf").stat().st_size > 0
