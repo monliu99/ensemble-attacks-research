@@ -61,8 +61,9 @@ def read(path: Path) -> list[dict]:
 
 
 def save(fig, out: Path, stem: str) -> None:
-    for ext in ("pdf", "png"):
-        fig.savefig(out / f"{stem}.{ext}", dpi=200, bbox_inches="tight")
+    for ext in ("pdf", "png"):  # no creation date in the PDF, so reruns give identical files
+        fig.savefig(out / f"{stem}.{ext}", dpi=200, bbox_inches="tight",
+                    metadata={"CreationDate": None} if ext == "pdf" else None)
     plt.close(fig)
     print(f"wrote {out / stem}.pdf/.png")
 
