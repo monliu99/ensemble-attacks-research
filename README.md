@@ -5,7 +5,7 @@ CPSC 4710/5710 Trustworthy Deep Learning (Yale, Fall 2026) course project by Con
 Transfer attacks craft adversarial examples on an ensemble of public "surrogate" models and hope they also fool an unseen target model. We share one attack pipeline (MI-FGSM on averaged logits, untargeted, L∞ ε = 16/255), model pool, and metric (fooling rate on held-out targets), and each study a different driver of transfer:
 
 - **Direction A (Mo):** Shapley valuation of surrogates. Attack every subset of 8 surrogates (255 coalitions), score each on 6 held-out targets, and compute exact Shapley values and pairwise interactions.
-- **Direction B (Connor):** architectural diversity, comparing same-family and mixed-family ensembles of equal size.
+- **Direction B:** architectural diversity, comparing same-family and mixed-family ensembles of equal size.
 
 Dataset: NIPS 2017 Adversarial Learning Development Set (1,000 ImageNet-compatible images).
 
@@ -52,3 +52,8 @@ python eda/eda.py <dataset_dir> <imagenet_classes.txt> figures eda/dataset_stats
 ```
 
 from `20261021_project-proposal/proposal/`.
+
+## Architectural diversity experiments
+
+See [docs/architecture.md](docs/architecture.md) for the fixed architecture-comparison plan,
+ensemble-size ablation, separate outputs, and bootstrap analysis.

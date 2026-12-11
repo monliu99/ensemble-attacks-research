@@ -86,7 +86,7 @@ POOLS = {
 }
 
 
-# Separate namespace: the original eight surrogate bits and Mo's results stay stable.
+# The first eight surrogate bits match the full pool.
 POOLS["architecture"] = Pool(
     surrogates=POOLS["full"].surrogates + (
         Spec("resnet18", "resnet18.tv_in1k", "cnn"),

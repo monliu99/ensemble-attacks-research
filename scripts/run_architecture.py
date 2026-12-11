@@ -26,7 +26,7 @@ def main():
         print(f"{len(masks)} unique attacks; shared subsets run once")
         return
     if args.out.resolve() == (root / "results").resolve():
-        ap.error("use a separate output directory, not Mo's results directory")
+        ap.error("choose an output directory for the architecture experiment, such as results/architecture")
     clean_file = args.out / "clean_preds.npz"
     if clean_file.exists() and load_npz(clean_file)[0].get("pool") != "architecture":
         ap.error("output contains another pool's results; choose a different --out")
