@@ -38,6 +38,8 @@ def main():
     ap.add_argument("--eps", type=float, default=16 / 255)
     ap.add_argument("--steps", type=int, default=10)
     ap.add_argument("--mu", type=float, default=1.0)
+    ap.add_argument("--load-per-coalition", action="store_true",
+                    help="load only the current ensemble's surrogates (lower GPU memory)")
     args = ap.parse_args()
 
     pool, device = POOLS[args.pool], pick_device(args.device)
@@ -68,12 +70,14 @@ def main():
         return
 
     needed = {spec.name: spec for m in todo for spec in pool.members(m)}
-    surrogates = {name: load_model(spec, device) for name, spec in needed.items()}
+    surrogates = {} if args.load_per_coalition else {name: load_model(spec, device) for name, spec in needed.items()}
     targets = [load_model(spec, device) for spec in pool.targets]
     target_names = [t.name for t in pool.targets]
 
     for mask in todo:
         names = [s.name for s in pool.members(mask)]
+        if args.load_per_coalition:
+            surrogates = {s.name: load_model(s, device) for s in pool.members(mask)}
         with Timer(device) as timer:
             preds = attack_and_score([surrogates[n] for n in names], targets, images, labels, device,
                                      args.batch_size, args.eps, args.steps, args.mu)
@@ -81,6 +85,8 @@ def main():
                 "eps": args.eps, "steps": args.steps, "mu": args.mu, "seconds": timer.seconds,
                 "peak_memory_mb": peak_memory_mb(device), **environment(device)}
         save_npz_atomic(coalition_path(args.out, mask), meta, preds=preds)
+        if args.load_per_coalition:
+            surrogates.clear()
         frs = " ".join(f"{fooling_rate(clean['target_preds'][t], preds[t], labels):.2f}" for t in range(len(targets)))
         print(f"mask {mask:3d} {'+'.join(names):<60} {timer.seconds:7.1f}s  FR {frs}", flush=True)
 
