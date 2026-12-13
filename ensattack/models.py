@@ -99,6 +99,17 @@ POOLS["architecture"] = Pool(
 )
 
 
+# Keep a separate mask namespace so existing architecture and full runs stay valid.
+POOLS["controlled_diversity"] = Pool(
+    surrogates=tuple(s for s in POOLS["full"].surrogates
+                     if s.name in {"resnet50", "vgg16", "densenet121", "vit_b16", "deit_s", "mixer_b16"})
+    + (Spec("gmlp_s16", "gmlp_s16_224.ra3_in1k", "mlp"),),
+    targets=POOLS["full"].targets,
+    null=POOLS["full"].null,
+    null_partners=("resnet50", "vit_b16", "mixer_b16"),
+)
+
+
 class Wrapped(nn.Module):
     def __init__(self, model: nn.Module, input_size, mean, std):
         super().__init__()
