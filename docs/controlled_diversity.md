@@ -1,4 +1,6 @@
-# Controlled architectural diversity
+# Direction B • Ablation B2 on architectural diversity
+
+The controlled comparison supplies Tables 5 and 10. Table 6 uses these triples and the singleton runs from [the architecture experiment](architecture.md). Table 13 checks sensitivity to the weighting scheme. See the [report guide](reproduction.md) for the exact rows and calculations.
 
 For each target, hold one surrogate from its family fixed (the anchor). Compare
 adding two models from the same other family with adding one from each other
@@ -19,33 +21,22 @@ on all six targets. There are 22 two-family and 12 three-family triples, or 34
 runs. The main experiment uses fresh predictions throughout, including for
 overlaps with earlier experiments. Masks are specific to this pool.
 
-## Bouchet
+## Plan and fresh runs
 
-From the repository root, use the existing project environment and 1,000-image
-dataset (see [setup](bouchet.md)). Set PY to the absolute path to the venv's
-Python. With that venv activated, run the following.
+With the [project environment](../README.md#setup) active, run `python scripts/run_controlled_diversity.py --list` from the repository root to print the full plan without loading weights or images.
 
-```bash
-export PY="$(command -v python)"
-source scripts/env.sh
-"$PY" scripts/run_controlled_diversity.py --list
-mkdir -p logs
-sbatch --export=ALL,PY="$PY" slurm/controlled_diversity.sbatch
-```
-
-The list command only prints configurations. The single GPU job uses account
-`cpsc4710`, caches the pretrained models on the compute node, writes the clean
-predictions once, runs the 34 triples, then generates both CSVs and the plot.
-Check `squeue -u "$USER"` and `logs/controlled-diversity-<jobid>.out`.
-Resubmit after interruption to skip completed runs. If needed, pass
-`--export=ALL,PY="$PY",BATCH_SIZE=4` to sbatch to reduce memory use.
-Avoid simultaneous jobs in the same directory.
+To run all 34 triples, follow [README Section 3](../README.md#reproducing-the-report) or the [Bouchet guide](bouchet.md) with `POOL=controlled_diversity`. The runner needs clean predictions from its own pool. Keep its output separate from the architecture and full pools. Repeating an interrupted attack command skips completed masks.
 
 ## Analysis
 
+Use the supplied predictions with the commands below. The first refreshes the CSVs and plot in the specified pool folder. The second prints the exploratory comparisons and adjusted intervals and expects the **parent** directory containing both Direction B pools. For an isolated copy, follow [README Section 1](../README.md#reproducing-the-report).
+
 ```bash
-"$PY" scripts/analyze_controlled_diversity.py --plot
+python scripts/analyze_controlled_diversity.py --results results/controlled_diversity --plot
+python scripts/report_diversity.py --results results
 ```
+
+For fresh predictions, replace `results` with `results_rerun` in both paths. The exploratory check requires matching image IDs, labels and clean target predictions across the two pools.
 
 The analysis uses only clean-correct images for each target. For a given
 anchor, average all pairs from each remaining family separately, then average
@@ -55,7 +46,7 @@ For the three-family condition, all six CNN–Transformer pairs get weight 1/6
 each. This gives each model equal representation across conditions even with
 unequal family sizes.
 
-Under `results/controlled_diversity/` the runner and analysis produce
+The selected pool directory contains the following files.
 
 - `clean_preds.npz` and `coalitions/*.npz` for the shared prediction format.
 - `diversity_ensembles.csv` for the component rates and weights per target and anchor.
@@ -72,7 +63,7 @@ no adjustment for multiple comparisons. The shared runner uses the original
 ## Read-only MLP pilot
 
 ```bash
-"$PY" scripts/analyze_controlled_diversity.py --existing-mlp
+python scripts/analyze_controlled_diversity.py --existing-mlp
 ```
 
 This prints the original six-triple comparison from the committed full-pool

@@ -1,109 +1,136 @@
 # Running on Bouchet
 
-Everything is built and tested on a laptop first. Bouchet runs only two things: a ~10-minute
-**timing test** (issue #8) and later **one GPU job** with all 271 coalitions (issues #2 and #9).
-Connect through OnDemand (cpsc4710.ycrc.yale.edu, YaleSecure or VPN) and open a shell.
+To verify the submitted numbers without using cluster time, use the [CPU instructions](../README.md#reproducing-the-report). This guide covers fresh runs on Yale's Bouchet cluster with the course account `cpsc4710`. Connect through Yale OnDemand or SSH. Run commands from the repository root after cloning.
 
-## 1. One-time setup (~15 min, mostly downloads; the weight download runs on a compute node)
+## 1. Set up the environment
+
+Skip the clone if you already have a checkout. Use a project directory visible to both login and compute nodes.
 
 ```bash
-cd ~/project_cpsc4710/$USER
-git clone git@github.com:monliu99/ensemble-attacks-research.git
+cd "$HOME/project_cpsc4710/$USER"
+git clone https://github.com/monliu99/ensemble-attacks-research.git
 cd ensemble-attacks-research
-git config user.email "259955630+monliu99@users.noreply.github.com"   # GitHub rejects pushes with a private email
 ```
 
-**Python.** First try the shared course environment:
+If the repository already has a working CUDA `.venv`, skip installation. Otherwise use `uv` with the CUDA 12.8 wheels used for the project. If using Python 3.12 with pip instead, follow [Setup](../README.md#setup) and enable the GPU installation line.
 
 ```bash
-/nfs/roberts/project/cpsc4710/shared/.venv/bin/python -c "import torch, timm; print(torch.__version__, timm.__version__, torch.version.cuda)"
+unset PYTHONPATH
+uv venv .venv --python 3.12
+uv pip install --python .venv/bin/python torch==2.11.0 torchvision \
+    --index-url https://download.pytorch.org/whl/cu128
+uv pip install --python .venv/bin/python -r requirements.txt
 ```
 
-If that prints versions (CUDA 12.x), use it: `export PY=/nfs/roberts/project/cpsc4710/shared/.venv/bin/python`.
-If it fails (e.g., no timm), make a project venv with uv, as in HW2. Plain `pip install torch` gets a CUDA 13 build
-that cannot use these GPUs, so torch must come from the cu128 index:
+**In each new login shell**, return to the repository root and run this block. Setting `PY` explicitly avoids relying on a system `python` command. The environment script redirects the weight caches to the project directory.
 
 ```bash
-uv venv ~/project_cpsc4710/$USER/venvs/project --python 3.12
-export PY=~/project_cpsc4710/$USER/venvs/project/bin/python
-uv pip install --python $PY torch torchvision --index-url https://download.pytorch.org/whl/cu128
-uv pip install --python $PY timm numpy scipy pillow matplotlib pytest
-```
-
-**Data, weights, quick check:**
-
-```bash
-source scripts/env.sh                      # sets HF_HOME/TORCH_HOME to folders inside the repo
-bash scripts/fetch_data.sh                 # expect: images: 1000, class names: 1000
-# downloads 14 models (~2.5 GB); must run on a compute node: the login node's memory cap
-# kills the process ("Killed") while loading VGG-16. Compute nodes do have internet.
-srun --account=cpsc4710 --partition=education -c 2 --mem=8G -t 30 $PY scripts/cache_weights.py --pool full
-$PY -m pytest -m "not slow" -q             # ~10 s on CPU; expect all passed
-```
-
-There is no separate offline check: the timing job loads every model with `HF_HUB_OFFLINE=1`
-first thing, so a missing download fails it within a minute.
-
-**Account and limits** (send this output to Claude; it sizes the full run):
-
-```bash
-sacctmgr -nP show assoc user=$USER format=account,partition,qos,maxjobs,maxsubmit,maxwall,grptres
-sinfo -p education_gpu -o "%P %l %G %D %t"
-```
-
-## 2. Timing test (~10 min on one GPU)
-
-```bash
+source .venv/bin/activate
+export PY="$PWD/.venv/bin/python"
 source scripts/env.sh
-mkdir -p logs
-sbatch --account=cpsc4710 --export=ALL,PY=$PY slurm/timing.sbatch
-squeue -u $USER                     # wait until it disappears
-cat logs/timing-*.out               # clean accuracies, then the GPU-hour estimate
+export R="$PWD/results_rerun"
+mkdir -p logs "$R"
+"$PY" -c "import sys, torch, timm; print(sys.executable, torch.__version__, timm.__version__, torch.version.cuda)"
 ```
 
-If the log shows `CUDA out of memory`, resubmit with a smaller batch:
-`sbatch --account=cpsc4710 --export=ALL,PY=$PY,BATCH_SIZE=16 slurm/timing.sbatch`.
+The original jobs used torch 2.11.0+cu128 with timm 1.0.32 for Direction A and 1.0.31 for both Direction B pools. For the same timm versions, use `uv pip install --python "$PY" timm==1.0.32` before caching Direction A and `uv pip install --python "$PY" timm==1.0.31` before caching Direction B. Wait for every job using that environment to finish before changing it. The login shell can report no visible GPU even when the CUDA build is installed.
 
-What to look for: every pretrained model's clean accuracy should be roughly 0.7 to 0.95, and the random
-ResNet-50 near 0. A pretrained model near 0 would mean a label or normalization bug, so stop and tell Claude.
-The job also checks that every surrogate passes a gradient back to the image; if one doesn't, it ends with
-`STOP: ...` (the report is still saved).
-
-## 3. Send the results back
+## 2. Prepare data and models
 
 ```bash
-git add results/timing.json results/clean_preds.npz
-git commit -m "Timing test on Bouchet (refs #8)"
-git push
+bash scripts/fetch_data.sh
+"$PY" scripts/run_architecture.py --list
+"$PY" scripts/run_controlled_diversity.py --list
 ```
 
-`clean_preds.npz` doubles as the pre-step for the big run, so the full coalition job can start right after.
-
-## 4. All coalitions (issues #2 and #9)
-
-Measured on 2026-12-09 (RTX A5000): ~12 GPU-h for all 271 coalitions (255 main + 16 with the
-useless model). The education_gpu QOS allows only **1 submitted job and 1 GPU per user, max 1 day**
-(an array fails with `QOSMaxSubmitJobPerUserLimit`), so `slurm/coalitions.sbatch` is one job on one
-GPU: ~12-15 h. While it runs you cannot submit anything else to education_gpu.
+Expect 1,000 images and 1,000 class names. The lists print the 23 unique architecture runs and 34 controlled triples without loading weights. Download weights for the desired pool on a compute node with internet access. Loading VGG-16 can exceed the login node's memory allowance.
 
 ```bash
-export PY=~/project_cpsc4710/$USER/venvs/project/bin/python   # the Python from step 1 (or the shared .venv if that worked); a new shell forgets PY
+export POOL=full
+# For other jobs set POOL=architecture or POOL=controlled_diversity instead.
+srun --account=cpsc4710 --partition=education --cpus-per-task=2 --mem=8G \
+    --time=00:30:00 "$PY" scripts/cache_weights.py --pool "$POOL"
+```
+
+Repeat the cache step when switching pools. The GPU job below uses `HF_HUB_OFFLINE=1`, so resolve any missing downloads before submitting it.
+
+## 3. Submit one pool at a time
+
+The original course allocation limited users to one submitted GPU job. Use the [recorded limits](../results/bouchet_limits.txt) as historical context. To check current availability use `sinfo -p education_gpu -o "%P %l %G %D %t"`.
+
+| `POOL` | Output under `$R` | Expected coalition files | Requested time |
+|---|---|---:|---|
+| `full` | `coalitions/` | 271 | 24 h |
+| `architecture` | `architecture/coalitions/` | 23 | 8 h |
+| `controlled_diversity` | `controlled_diversity/coalitions/` | 34 | 6 h |
+
+Use the same `POOL` as in the cache step. The block submits a single job, prepares any missing clean predictions and then runs that pool. It creates fresh results under `results_rerun/` on first use. To resume, use that same folder and the same software and data. To start over, choose a new empty `R` outside `results/`.
+
+```bash
+case "$POOL" in
+    full) LIMIT=1-00:00:00 ;;
+    architecture) LIMIT=08:00:00 ;;
+    controlled_diversity) LIMIT=06:00:00 ;;
+    *) echo "Select a pool from the table above" >&2; LIMIT= ;;
+esac
+
+JOB=$(sbatch --parsable --account=cpsc4710 --partition=education_gpu \
+    --gres=gpu:1 --cpus-per-task=4 --mem=24G --time="${LIMIT:?Select a valid POOL}" \
+    --job-name="$POOL" --output="logs/$POOL-%j.out" --export=ALL <<'JOBSCRIPT'
+#!/bin/bash
+set -euo pipefail
+cd "$SLURM_SUBMIT_DIR"
+: "${PY:?Set PY}" "${R:?Set R}" "${POOL:?Set POOL}"
 source scripts/env.sh
-mkdir -p logs
-JOB=$(sbatch --parsable --account=cpsc4710 --export=ALL,PY=$PY slurm/coalitions.sbatch); echo "job [$JOB]"
-squeue -u $USER                                   # wait until the job is gone
-ls results/coalitions/*.npz | wc -l               # expect 271
-grep -li -E "error|killed|cancelled|oom|traceback|missing" logs/coalitions-${JOB}.out   # expect nothing
+export HF_HUB_OFFLINE=1 PYTHONUNBUFFERED=1
+"$PY" -c "import torch; assert torch.cuda.is_available(), 'CUDA unavailable'"
+if [[ "$POOL" == full ]]; then
+    if [[ ! -f "$R/timing.ok" || ! -f "$R/timing.json" || ! -f "$R/clean_preds.npz" ]]; then
+        "$PY" scripts/timing.py --pool full --device cuda --batch-size "${TIMING_BATCH:-32}" --out "$R"
+        touch "$R/timing.ok"
+    fi
+    "$PY" scripts/run_coalitions.py --pool full --game all --device cuda \
+        --batch-size "${BATCH_SIZE:-16}" --out "$R"
+else
+    case "$POOL" in
+        architecture) runner=scripts/run_architecture.py ;;
+        controlled_diversity) runner=scripts/run_controlled_diversity.py ;;
+        *) exit 2 ;;
+    esac
+    run=("$PY" "$runner" --device cuda --batch-size "${BATCH_SIZE:-8}" --out "$R/$POOL")
+    if [[ ! -f "$R/$POOL/clean_preds.npz" ]]; then
+        "${run[@]}" --clean-only
+    fi
+    "${run[@]}"
+fi
+JOBSCRIPT
+)
+echo "Job $JOB"
 ```
 
-If fewer than 271 files exist (timeout, out of memory, node failure), resubmit the same `JOB=$(sbatch ...)`
-line: finished coalitions are skipped, and the grep then checks only the new job's log. If the log shows
-`CUDA out of memory`, add `BATCH_SIZE=8` to `--export`.
-Then push the results (only the `.npz` files: a task killed mid-write can leave a `.tmp` behind):
+The original files in `slurm/` use the default `results/` paths. In a checkout containing the paper's results those jobs can skip finished masks or replace clean predictions. The original `architecture.sbatch` also requests a four-task array. The submission above avoids both issues and leaves the supplied files intact.
+
+## 4. Monitor and resume
 
 ```bash
-rm -f results/coalitions/*.tmp
-git add results/coalitions/*.npz
-git commit -m "All 271 coalition attacks on Bouchet (refs #2, #9)"
-git push
+squeue -u "$USER"
+tail -n 30 "logs/$POOL-$JOB.out"
+sacct -j "$JOB" --format=JobID,State,ExitCode,Elapsed,MaxRSS
+for folder in "$R" "$R/architecture" "$R/controlled_diversity"; do
+    if [[ -d "$folder/coalitions" ]]; then
+        echo "$folder"
+        find "$folder/coalitions" -maxdepth 1 -name '*.npz' | wc -l
+    fi
+done
 ```
+
+After reconnecting, repeat the shell setup, then restore `POOL` and `JOB` using the job name and ID in `logs/`. A job leaving the queue can mean success or failure. Check for `COMPLETED`, exit code `0:0`, the expected file count and successful analysis. The timing step writes `$R/timing.json` and `$R/clean_preds.npz` before the first full-pool coalition. This submission block creates `timing.ok` only after the gradient checks pass.
+
+- For timeout or node failure, resubmit the same pool and output directory. Completed masks are skipped. Do not submit two writers for the same pool.
+- For GPU memory errors, set `export BATCH_SIZE=4` or, if the timing step failed, `export TIMING_BATCH=8` before resubmitting. Use `unset BATCH_SIZE TIMING_BATCH` to restore the defaults for the next pool.
+- For missing weights, check `PY`, `HF_HOME` and `TORCH_HOME`, then repeat the online cache step for the selected pool.
+- If the scheduler rejects a second job, wait for the first to finish. A successful submission prints a numeric job ID.
+
+## 5. Analyze the new predictions
+
+After all three jobs complete, use the **second code block of [README Section 1](../README.md#reproducing-the-report)** with `R="$PWD/results_rerun"` and the venv active. Run CPU analysis on a CPU allocation or copy the full rerun directory to a laptop with the repository and dependencies. Keep the same directory layout. For partial runs, run only the relevant analysis commands. See [the report guide](reproduction.md) for cross-pool comparisons, runtimes, figures and the LaTeX build.

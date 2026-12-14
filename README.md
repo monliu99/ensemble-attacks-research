@@ -2,10 +2,14 @@
 
 CPSC 4710/5710 Trustworthy Deep Learning (Yale, Fall 2026) course project by Connor Kilrain and Mo Liu.
 
-Transfer attacks craft adversarial examples on an ensemble of public "surrogate" models and hope they also fool an unseen target model. We share one attack pipeline (MI-FGSM on averaged logits, untargeted, L∞ ε = 16/255, 10 steps, momentum 1), model pool, and metric (fooling rate on held-out targets), and each study a different driver of transfer:
+**Start here** · [Read the paper](report/main.pdf) · [Recompute the results on CPU](#reproducing-the-report) · [Check any table or figure](docs/reproduction.md) · [Run on Bouchet](docs/bouchet.md)
 
-- **Direction A (Mo):** Shapley valuation of surrogates. Attack every subset of 8 surrogates (255 coalitions), score each on 6 held-out targets, and compute exact Shapley values and pairwise interactions.
-- **Direction B:** architectural diversity, comparing same-family and mixed-family ensembles of equal size.
+The repository includes predictions for all three experiment pools. To check the paper, install the Python dependencies and follow Section 1 below. Only fresh model runs, the slow tests and rebuilding the dataset plots need the images. There is no training step.
+
+Transfer attacks craft adversarial examples on public surrogate models in the hope that they also fool an unseen target. Both directions use untargeted MI-FGSM on averaged logits (L∞ ε = 16/255, 10 steps, momentum 1) and measure fooling rates on the same six held-out targets.
+
+- **Direction A (Mo Liu)** computes exact Shapley values and pairwise interactions from all 255 nonempty subsets of eight surrogates. Another 16 runs test a randomly initialized network.
+- **Direction B (Connor Kilrain)** compares 23 runs varying ensemble size and composition, then tests 34 triples with one surrogate from the target family and balanced representation of the other models.
 
 Dataset: NIPS 2017 Adversarial Learning Development Set (1,000 ImageNet-compatible images).
 
@@ -13,120 +17,160 @@ Dataset: NIPS 2017 Adversarial Learning Development Set (1,000 ImageNet-compatib
 
 All numbers come from the committed results with the commands in [Reproducing the report](#reproducing-the-report).
 
-- Within each target, surrogates rank almost the same by Shapley value as by their own standalone fooling rate (mean Spearman ρ = 0.98, 95% interval 0.93–0.99), and the ranking survives when the target's own architecture family is removed from the pool.
-- Every surrogate pair is redundant: 167 of 168 pair interactions are negative with intervals excluding 0, so each model's Shapley credit is far below its standalone fooling rate.
-- A random-init network is not a neutral player: its Shapley value is nonzero on every target (−0.019 to +0.014) although on its own it fools only 0.4–2.9% of images.
+- Within each target, Shapley values and standalone fooling rates give nearly identical rankings (mean Spearman ρ = 0.98, 95% interval 0.93–0.99). The rankings largely survive removing the target's family (Table 2).
+- All 168 pair interactions are negative, with 167 intervals entirely below zero (Table 11).
+- The randomly initialized network's Shapley value ranges from −0.019 to +0.014 across targets, even though it fools only 0.4–2.9% of images on its own (Tables 2 and 11).
 
 ![Shapley values next to standalone fooling rates](results/figures/fig_shapley.png)
+
+## Direction B at a glance
+
+The different-CNN trio beat the cross-family trio on all three CNN targets. The cross-family trio won on both Transformer targets and the MLP target. The largest difference was on BEiT-B (71.8% versus 45.7%, Table 3). In **Ablation B1**, average transfer improved with ensemble size, with smaller gains from the third model (Table 4).
+
+In [Ablation B2](docs/controlled_diversity.md), adding a third family at fixed size shifted average transfer by less than one percentage point on every target (Table 5). The exploratory comparisons suggest stronger transfer between MLPs and Transformers in both directions relative to the average CNN baseline (Table 6). Individual model strength could explain part of that pattern.
+
+See the [experiment design](docs/architecture.md), [paired comparisons](results/architecture/architecture_contrasts.csv), and [ensemble-size curves](results/architecture/architecture.png).
 
 ## Layout
 
 | Path | Contents |
 |---|---|
 | `ensattack/` | Shared pipeline: data loader (label = CSV label − 1), model pools and wrappers, MI-FGSM on averaged logits, exact Shapley and interaction values, fooling rates, result files, image bootstrap |
-| `scripts/` | Data and weights: `fetch_data.sh`, `cache_weights.py`, `env.sh`. Attacks: `timing.py` (feasibility test), `run_coalitions.py` (resumable). Analysis: `shapley_table.py`, `bootstrap_report.py`, `stress_test.py`, `make_figures.py` |
+| `scripts/` | Dataset and weight setup, attack runners for all pools, CPU analysis, figures and report utilities |
 | `slurm/`, `docs/bouchet.md` | Cluster job scripts and step-by-step instructions for Yale's Bouchet cluster |
 | `tests/` | Unit tests (Shapley values on games with known answers, bootstrap, data, attack, models), analysis scripts end to end on synthetic results, and end-to-end attack runs with tiny models |
-| `results/` | Committed raw outputs: `clean_preds.npz`, `timing.json`, `bouchet_limits.txt`, and one `coalitions/<mask>.npz` per coalition (271 files) |
+| `results/` | Direction A has 271 coalition files (255 main and 16 random-model runs), clean predictions, `timing.json` and a snapshot of cluster limits |
+| `results/architecture/` | Direction B main comparison and ensemble-size ablation B1, with 23 distinct runs across four groups |
+| `results/controlled_diversity/` | Direction B diversity ablation B2, with 34 triples. The exploratory comparisons use both Direction B pools. |
 | `results/analysis/`, `results/figures/` | Tables (CSV) and figures (PDF + PNG) used in the report, regenerated by the analysis scripts |
 | `report/` | Final report source (NeurIPS 2026 style) |
 | `20261021_project-proposal/` | Proposal source, figures, compiled PDF, and the dataset EDA (`proposal/eda/`) |
 
 ## Setup
 
-Python 3.12. On a CUDA machine, install `torch`/`torchvision` for your CUDA version first (for CUDA 12.8:
-`pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128`).
+Run the commands in Bash from the repository root. For a fresh checkout, start with Git and Python 3.12. If the repository is already open, skip the first two commands. On Bouchet use the [cluster setup](docs/bouchet.md) instead.
 
 ```bash
-python3.12 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
+git clone https://github.com/monliu99/ensemble-attacks-research.git
+cd ensemble-attacks-research
+python3.12 -m venv .venv
+source .venv/bin/activate
+# Only for the CUDA 12.8 setup, install the GPU wheels before requirements.txt
+# python -m pip install torch==2.11.0 torchvision --index-url https://download.pytorch.org/whl/cu128
+python -m pip install -r requirements.txt
 ```
 
-Versions used: laptop (macOS, CPU) Python 3.12.14, torch 2.15.0, timm 1.0.31, numpy 2.5.5, scipy 1.18.1, matplotlib 3.11.2;
-cluster torch 2.11.0+cu128, timm 1.0.32.
+In a new shell, return to the repository root and run `source .venv/bin/activate`. The requirements file allows multiple versions. The original laptop analysis used Python 3.12.14, torch 2.15.0, timm 1.0.31, numpy 2.5.5, scipy 1.18.1 and matplotlib 3.11.2. The GPU runs used torch 2.11.0+cu128 with timm 1.0.32 for Direction A and 1.0.31 for Direction B. Each run records its versions in its metadata.
 
 ## Reproducing the report
 
-### 1. Tables and figures from the committed results (CPU, about 15 seconds, no dataset or weights needed)
+### 1. Tables and figures from the saved predictions
+
+No GPU, dataset or model downloads are needed after Python setup. Run both blocks in the same shell. The first copies just the raw inputs to a temporary directory so the analysis cannot overwrite the reference results. The second rebuilds the CSVs and plots. All paths are relative to the repository root unless shown otherwise.
 
 ```bash
-python scripts/shapley_table.py      # point estimates, efficiency check, useless-model subgame (prints only)
-python scripts/bootstrap_report.py   # -> results/analysis/{shapley_ci,interactions_ci,rank_correlation,null_model_ci}.csv
-python scripts/stress_test.py        # -> results/analysis/stress_{phi,rho}.csv
-python scripts/make_figures.py       # -> results/figures/fig_{shapley,interactions,phi_vs_alone}.{pdf,png}
-python scripts/make_tables.py        # -> report/tables/*.tex, and copies the figures into report/figures/
+WORK="$(mktemp -d)"
+R="$WORK/results"
+mkdir -p "$R/architecture" "$R/controlled_diversity"
+cp results/timing.json "$R/"
+for pool in . architecture controlled_diversity; do
+    cp -R "results/$pool/clean_preds.npz" "results/$pool/coalitions" "$R/$pool/"
+done
+echo "Working directory is $WORK"
 ```
-
-The report's cross-direction consistency note compares our runs with Direction B's on the coalitions both ran:
 
 ```bash
-mkdir -p /tmp/dirb && git archive origin/architechure results/architecture | tar -x -C /tmp/dirb
-python scripts/consistency_check.py --other /tmp/dirb/results/architecture   # -> results/analysis/consistency.csv
+# Direction A, including both ablations
+python scripts/shapley_table.py --results "$R"
+python scripts/bootstrap_report.py --results "$R"
+python scripts/stress_test.py --results "$R"
+python scripts/make_figures.py --analysis "$R/analysis" --out "$R/figures"
+
+# Direction B, including B1 and B2
+python scripts/analyze_architecture.py --results "$R/architecture" --plot
+python scripts/analyze_controlled_diversity.py --results "$R/controlled_diversity" --plot
+
+# Exploratory contrasts, adjusted intervals and cross-direction consistency
+python scripts/report_diversity.py --results "$R"
+python scripts/consistency_check.py --results "$R" --other "$R/architecture"
 ```
 
-Build the PDF from `report/` with `pdflatex main && bibtex main && pdflatex main && pdflatex main`, or upload the
-folder to Overleaf as is.
+**Quick checks against the paper**
 
-The bootstrap is seeded (`--seed 0`, 2,000 image resamples), so reruns reproduce the committed CSVs exactly.
-
-| Report item | Source |
+| Check | Expected with the saved predictions |
 |---|---|
-| Clean accuracy of every model, measured cost (GPU-hours, memory) | `results/timing.json`; per-coalition seconds in each `results/coalitions/*.npz` metadata |
-| Shapley values and standalone fooling rates with 95% intervals | `results/analysis/shapley_ci.csv` |
-| Pair interactions with 95% intervals | `results/analysis/interactions_ci.csv` |
-| Shapley-vs-standalone rank correlation (within-target and pooled) | `results/analysis/rank_correlation.csv` |
-| Random-init model baseline | `results/analysis/null_model_ci.csv` |
-| Held-out-family stress test | `results/analysis/stress_phi.csv`, `stress_rho.csv` |
-| Figures | `results/figures/` |
-| Report tables | `report/tables/*.tex` (from `make_tables.py`) |
-| Cross-direction consistency (13 shared coalitions) | `results/analysis/consistency.csv` |
-| Dataset statistics | `20261021_project-proposal/proposal/eda/dataset_stats.md` |
+| Table 2 · `$R/analysis/rank_correlation.csv` | `within_target_mean` rounds to 0.98 |
+| Tables 3–4 · `$R/architecture/architecture_summary.csv` | BEiT-B, size 3, cross-family 71.8% and different CNNs 45.7% |
+| Table 5 · `$R/controlled_diversity/diversity_summary.csv` | BEiT-B, `anchor=overall`, gain +0.70 percentage points |
+| Table 6 · `report_diversity.py` output | BEiT-B, `replace CNN pair`, gain +11.89 points |
+| Table 11 · `consistency_check.py` output | 13 shared coalitions across 6 targets |
+
+The CSVs store rates as fractions. Multiply by 100 for percentages and percentage-point differences, then round. [The report guide](docs/reproduction.md) maps all 13 tables and 5 figures to their inputs, including the individual baselines, overlap counts and weighting checks. It also explains how to regenerate the LaTeX for Tables 1, 2 and 7 and refresh the report figures. The other tables are typeset by hand.
+
+**Build the paper.** To compile the supplied [LaTeX source](report/main.tex) without rerunning any analysis, upload the complete `report/` directory to Overleaf with `main.tex` as the main file, or use a TeX Live installation with pdfLaTeX and BibTeX. This replaces `report/main.pdf`. The style file, bibliography, table sources and figures are included.
+
+```bash
+(cd report && pdflatex -halt-on-error main.tex && bibtex main && \
+    pdflatex -halt-on-error main.tex && pdflatex -halt-on-error main.tex)
+```
 
 ### 2. Tests
 
+The fast tests use synthetic inputs and cover both directions. The optional slow tests use a tiny model pool and download pretrained weights on first use. They skip when the dataset is absent.
+
 ```bash
-pytest -m "not slow"     # unit tests + analysis scripts end to end on synthetic data, ~15 s
+python -m pytest -m "not slow"
+# Optional end-to-end checks
 bash scripts/fetch_data.sh
-pytest -m slow           # real attacks with tiny models end to end, ~2 min on a laptop CPU (downloads ~100 MB of weights)
+python -m pytest -m slow
 ```
 
 ### 3. Rerunning the attacks (GPU)
 
-The 271 coalitions took 9.7 GPU-hours on one NVIDIA A40 (`results/timing.json` estimated 12.2 on an RTX A5000).
-The committed `results/` already holds every coalition, so write a rerun to a separate folder; otherwise
-`run_coalitions.py` finds all 271 files and skips them. On any single CUDA GPU with at least 24 GB:
+For Slurm, follow the [Bouchet guide](docs/bouchet.md). The commands below run directly on a CUDA machine. Use the CUDA environment from Setup. The course runs used GPUs with at least 24 GB of memory. On a new machine, check `python -c "import torch; print(torch.cuda.is_available())"` before starting.
+
+The fetch script needs Git, curl and internet access. It downloads the [NIPS 2017 development images and labels](https://github.com/ZhengyuZhao/Targeted-Transfer) and [ImageNet class names](https://github.com/pytorch/hub/blob/master/imagenet_classes.txt) under `data/`. Expect 1,000 images and 1,000 class names. The script replaces an incomplete `data/targeted-transfer/` checkout if `dataset/images.csv` is missing. Each cache command downloads the pool's pretrained weights.
 
 ```bash
-bash scripts/fetch_data.sh                              # dataset + class names into data/ (not committed)
-python scripts/cache_weights.py --pool full             # 14 pretrained models (~2.5 GB) from the Hugging Face Hub
-python scripts/timing.py --pool full --out results_rerun --batch-size 16      # clean predictions + cost estimate (~10 min)
-python scripts/run_coalitions.py --pool full --game all --device cuda --batch-size 16 --out results_rerun
-python scripts/bootstrap_report.py --results results_rerun                    # then compare with results/analysis/
-python scripts/stress_test.py --results results_rerun
-python scripts/make_figures.py --analysis results_rerun/analysis --out results_rerun/figures
+bash scripts/fetch_data.sh
+R="$PWD/results_rerun"
+mkdir -p "$R"
 ```
 
-`run_coalitions.py` skips coalitions whose result file already exists in `--out`, so an interrupted run resumes
-where it stopped. To run it on a Slurm cluster (one job, offline compute nodes), follow `docs/bouchet.md`.
+**Keep the three output directories separate.** The runners skip completed masks. Their defaults point at the supplied results, so keep the explicit `--out` arguments for a fresh run. For an interrupted run, reuse the same directory and rerun only the unfinished attack command. Keep the original clean predictions, data, model versions and settings. Use a new directory if those change.
 
-GPU arithmetic is not bit-for-bit deterministic: rerunning the same attack on a different GPU changed per-target
-fooling rates by up to 1.7 percentage points in our runs. The bootstrap intervals cover image sampling only.
+**Direction A.** The timing step writes `timing.json` and `clean_preds.npz`. Check the gradient tests pass before launching all 271 coalitions. The original timing test used batch size 32 on an RTX A5000. The full experiment took about 9.7 GPU-hours on one A40.
+
+```bash
+python scripts/cache_weights.py --pool full
+python scripts/timing.py --pool full --device cuda --batch-size 32 --out "$R"
+python scripts/run_coalitions.py --pool full --game all --device cuda --batch-size 16 --out "$R"
+```
+
+**Direction B.** The two `--list` commands print the configurations without loading images or models. Each pool needs its own clean predictions before the attack step. See [composition and B1](docs/architecture.md) and [B2](docs/controlled_diversity.md) for the designs.
+
+```bash
+python scripts/run_architecture.py --list
+python scripts/run_controlled_diversity.py --list
+
+python scripts/cache_weights.py --pool architecture
+python scripts/run_architecture.py --device cuda --batch-size 8 --out "$R/architecture" --clean-only
+python scripts/run_architecture.py --device cuda --batch-size 8 --out "$R/architecture"
+
+python scripts/cache_weights.py --pool controlled_diversity
+python scripts/run_controlled_diversity.py --device cuda --batch-size 8 --out "$R/controlled_diversity" --clean-only
+python scripts/run_controlled_diversity.py --device cuda --batch-size 8 --out "$R/controlled_diversity"
+```
+
+If a job runs out of GPU memory, reduce its batch size. When all runs finish, **repeat only the second code block of Section 1** with `R="$PWD/results_rerun"`. The first block would switch back to the supplied predictions. For a single experiment, run its own analysis lines. The exploratory contrasts require both Direction B folders, and the consistency check needs Direction A and the architecture folder.
+
+A fresh GPU run can differ from the paper. The original comparison across GPUs found absolute differences up to 1.7 percentage points for shared coalitions (Table 11). Bootstrap intervals measure image sampling uncertainty.
 
 ## Result files
 
-Each `results/coalitions/<mask>.npz` holds `preds` (int16, shape [6 targets, 1000 images]: each target's top-1
-prediction on the adversarial images) and a JSON `meta` field (members, attack settings, seconds, GPU, versions).
-Bit *i* of `mask` means surrogate *i* (in `ensattack/models.py` order) is in the ensemble: masks 1–255 are the main
-game; masks with bit 8 set include the random-init "useless model" baseline. `clean_preds.npz` holds the labels and
-every model's clean predictions.
+Each pool stores a `clean_preds.npz` and a `coalitions/` directory. Each `<mask>.npz` contains `preds`, a target-by-image array of adversarial top-1 predictions, and JSON metadata including members, attack settings, runtime, GPU and versions. Bit *i* selects surrogate *i* in that pool's [model order](ensattack/models.py). In the full pool, masks 1–255 are the main game and bit 8 selects the random ResNet-50. Match models by name across pools.
 
-## Rebuilding the EDA figures
-
-From `20261021_project-proposal/proposal/`, after `bash scripts/fetch_data.sh` at the repo root:
-
-```bash
-python -I eda/eda.py ../../data/targeted-transfer/dataset ../../data/imagenet_classes.txt figures eda/dataset_stats.md
-```
+The loader sorts images by ID and subtracts one from `TrueLabel`. For each target, the fooling rate is the fraction of initially correct predictions that become incorrect. [The report guide](docs/reproduction.md) includes the exact calculations and [dataset figure instructions](docs/reproduction.md#dataset-figures).
 
 ## Deadlines
 
@@ -134,8 +178,3 @@ python -I eda/eda.py ../../data/targeted-transfer/dataset ../../data/imagenet_cl
 |---|---|
 | Oct 21 | Project proposal |
 | Dec 16 | Final report |
-
-## Architectural diversity experiments
-
-See [docs/architecture.md](docs/architecture.md) for the fixed architecture-comparison plan,
-ensemble-size ablation, separate outputs, and bootstrap analysis.

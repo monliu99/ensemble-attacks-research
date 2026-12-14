@@ -1,0 +1,31 @@
+\begin{table}[!ht]
+  \centering\small
+  \caption{Effect of a third family for each fixed surrogate. The two middle columns give fooling rates (\%). The difference and its paired 95\% interval are in percentage points. Table~\ref{tab:controlled} averages over the fixed surrogates within each target before computing intervals.}
+  \label{tab:anchors}
+  \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llrrr@{}}
+    \toprule
+    Target & Fixed surrogate & Two families & Three families & Difference [95\% CI] \\
+    \midrule
+    ResNet-152 & ResNet-50 & 91.33 & 91.15 & $ -0.18\;[-0.90,+0.50]$ \\
+    ResNet-152 & VGG-16 & 73.41 & 73.36 & $ -0.05\;[-1.24,+1.11]$ \\
+    ResNet-152 & DenseNet-121 & 85.62 & 84.88 & $ -0.74\;[-1.64,+0.16]$ \\
+    \addlinespace[3pt]
+    EfficientNet-B0 & ResNet-50 & 83.03 & 82.61 & $ -0.43\;[-1.33,+0.51]$ \\
+    EfficientNet-B0 & VGG-16 & 83.94 & 83.75 & $ -0.19\;[-1.20,+0.90]$ \\
+    EfficientNet-B0 & DenseNet-121 & 84.15 & 84.60 & $ +0.45\;[-0.45,+1.41]$ \\
+    \addlinespace[3pt]
+    ConvNeXt-T & ResNet-50 & 71.57 & 71.83 & $ +0.26\;[-0.91,+1.46]$ \\
+    ConvNeXt-T & VGG-16 & 71.26 & 70.32 & $ -0.94\;[-2.21,+0.26]$ \\
+    ConvNeXt-T & DenseNet-121 & 73.80 & 72.30 & $ -1.51\;[-2.70,-0.42]$ \\
+    \addlinespace[3pt]
+    PiT-S & ViT-B/16 & 72.23 & 72.39 & $ +0.16\;[-0.90,+1.25]$ \\
+    PiT-S & DeiT-S & 81.71 & 80.25 & $ -1.46\;[-2.50,-0.46]$ \\
+    \addlinespace[3pt]
+    BEiT-B & ViT-B/16 & 72.83 & 73.78 & $ +0.95\;[-0.14,+2.04]$ \\
+    BEiT-B & DeiT-S & 66.63 & 67.08 & $ +0.45\;[-0.76,+1.69]$ \\
+    \addlinespace[3pt]
+    ResMLP-S12 & Mixer-B/16 & 90.36 & 90.59 & $ +0.23\;[-0.54,+1.01]$ \\
+    ResMLP-S12 & gMLP-S/16 & 91.77 & 90.14 & $ -1.63\;[-2.50,-0.81]$ \\
+    \bottomrule
+  \end{tabular*}
+\end{table}

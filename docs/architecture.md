@@ -1,10 +1,8 @@
-# Architectural diversity experiments
+# Direction B • Ensemble composition and size
 
-This setup reuses the shared MI-FGSM implementation, wrappers, clean-correct
-fooling rate, coalition runner, and atomic result format. The original `full`
-and `tiny` pools are unchanged. Experiment outputs go to `results/architecture/`.
-Do not run the unrestricted `--game all` with the architecture pool: only the fixed
-plan is needed, not all 2^11 subsets.
+The main comparison holds ensemble size at three and varies its members (Table 3). **Ablation B1** removes one or two members from each triple and averages all subsets of each size (Table 4 and Figure 5). Both analyses share the same 23 unique attacks. [Ablation B2](controlled_diversity.md) uses a separate pool.
+
+Use `scripts/run_architecture.py` to select the planned masks. Running `--game all` directly on the architecture pool would evaluate many extra subsets.
 
 ## Design
 
@@ -30,39 +28,27 @@ and paired gains over it; inspect those alongside composition contrasts. The
 second ResNet group is a depth sensitivity check. Cross-family coverage here is
 one specific CNN/ViT/MLP composition; conclusions should reflect that scope.
 
-## Run
+## Reproduce the comparisons
 
-Use the environment and data setup in `docs/bouchet.md`, then:
-
-```bash
-source scripts/env.sh
-$PY scripts/run_architecture.py --list
-$PY scripts/cache_weights.py --pool architecture
-HF_HUB_OFFLINE=1 $PY scripts/cache_weights.py --pool architecture
-$PY scripts/run_architecture.py --clean-only
-$PY scripts/run_architecture.py --batch-size 8
-$PY scripts/analyze_architecture.py --plot
-```
-
-For a quick pilot, use a separate directory:
+From the repository root with the [project environment](../README.md#setup) active, list the design and recompute the summary from saved predictions. Listing reads no images or weights. Analysis writes the CSVs and plot in its input folder. For an isolated copy, use [README Section 1](../README.md#reproducing-the-report).
 
 ```bash
-$PY scripts/run_architecture.py --out results/architecture-pilot --n-images 20 --clean-only
-$PY scripts/run_architecture.py --out results/architecture-pilot --n-images 20 --batch-size 4
-$PY scripts/analyze_architecture.py --results results/architecture-pilot --plot
+python scripts/run_architecture.py --list
+python scripts/analyze_architecture.py --results results/architecture --plot
 ```
 
-The wrapper fixes pool and masks; other shared runner options are
-forwarded. A repeated command resumes completed coalitions. Surrogates load per
-coalition to reduce memory; the six targets remain resident. Reduce batch size
-if necessary. The wrapper rejects the shared `results/` directory and directories
-containing another pool's clean predictions.
+For a full fresh run, follow [README Section 3](../README.md#reproducing-the-report) or the [Bouchet guide](bouchet.md) with `POOL=architecture`. The wrapper fixes the pool and masks and passes other runner options through. It loads only the current coalition's surrogates and keeps the six targets resident.
 
-For parallel cluster execution, run the clean step once, then assign disjoint
-chunks with `--chunk I --n-chunks K`, using the same K for every worker. An
-example array script is `slurm/architecture.sbatch`. Cache weights and clean
-predictions before submitting it. Do not launch competing workers for the same
-chunk.
+An optional short GPU pilot uses the first 20 images by sorted ID. After fetching the dataset and caching the architecture weights, use a separate folder so these files stay out of the full analysis.
+
+```bash
+pilot="$PWD/results_rerun/architecture-pilot"
+python scripts/run_architecture.py --out "$pilot" --device cuda --n-images 20 --clean-only --batch-size 4
+python scripts/run_architecture.py --out "$pilot" --device cuda --n-images 20 --batch-size 4
+python scripts/analyze_architecture.py --results "$pilot" --plot
+```
+
+For parallel execution where the scheduler permits it, run the clean step once. Assign disjoint chunks with `--chunk I --n-chunks K`, using the same K and one index from 0 to K−1 per worker. Wait for all chunks before analysis. The single-job instructions for Bouchet avoid the course array limit.
 
 ## Outputs
 

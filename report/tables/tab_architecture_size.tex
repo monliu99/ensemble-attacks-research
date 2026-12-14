@@ -1,0 +1,21 @@
+\begin{table}[!ht]
+  \centering\footnotesize
+  \caption{Fooling rate (\%) by ensemble size in Ablation B1. Within each group, column 1 is the single-model baseline (mean of the three individual rates), column 2 averages the three pairs, and column 3 gives the triple's rate. Appendix Table~\ref{tab:architecture-single} reports the individual rates.}
+  \label{tab:architecture-size}
+  \setlength{\tabcolsep}{2pt}
+  \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}l*{12}{r}@{}}
+    \toprule
+    & \multicolumn{3}{c}{ResNet 18/34/50} & \multicolumn{3}{c}{ResNet 34/50/101}
+    & \multicolumn{3}{c}{Different CNNs} & \multicolumn{3}{c}{Cross-family} \\
+    \cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(lr){8-10}\cmidrule(lr){11-13}
+    Target & 1 & 2 & 3 & 1 & 2 & 3 & 1 & 2 & 3 & 1 & 2 & 3 \\
+    \midrule
+    ResNet-152      & 82.6 & 94.7 & 98.1 & 87.6 & 97.4 & 99.2 & 75.4 & 90.7 & 96.1 & 54.3 & 75.0 & 89.7 \\
+    EfficientNet-B0 & 70.9 & 86.6 & 92.8 & 67.9 & 84.0 & 92.2 & 69.9 & 84.9 & 92.0 & 53.0 & 69.2 & 79.6 \\
+    ConvNeXt-T      & 39.6 & 59.3 & 71.6 & 40.1 & 61.4 & 73.8 & 45.4 & 65.3 & 78.2 & 37.5 & 57.9 & 71.9 \\
+    PiT-S           & 36.2 & 53.9 & 65.8 & 35.5 & 53.3 & 64.4 & 35.5 & 52.7 & 66.4 & 38.4 & 58.6 & 72.0 \\
+    BEiT-B          & 23.7 & 36.3 & 48.2 & 24.2 & 37.6 & 48.3 & 22.9 & 35.5 & 45.7 & 39.2 & 58.4 & 71.8 \\
+    ResMLP-S12      & 47.2 & 66.1 & 75.3 & 45.7 & 63.4 & 72.8 & 47.1 & 65.2 & 75.0 & 61.7 & 78.4 & 88.6 \\
+    \bottomrule
+  \end{tabular*}
+\end{table}

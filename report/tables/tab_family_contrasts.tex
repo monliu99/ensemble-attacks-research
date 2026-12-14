@@ -1,0 +1,20 @@
+\begin{table}[!ht]
+  \centering\small
+  \caption{Exploratory comparisons against CNNs. In the top panel, each triple retains one surrogate from the target family. The CNN column averages the three possible CNN pairs. The bottom panel compares individual models with the mean of the three individual CNNs. Rates are percentages. Differences use unrounded rates and paired 95\% intervals in percentage points.}
+  \label{tab:family-contrasts}
+  \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}llrrr@{}}
+    \toprule
+    Target & Replacement & CNN rate & New rate & Difference [95\% CI] \\
+    \midrule
+    \multicolumn{5}{@{}l}{\emph{Three surrogates, replacing the two CNNs}} \\
+    PiT-S      & Two MLPs         & 73.45 & 80.50 & $+7.05\;[+5.34,+8.81]$ \\
+    BEiT-B     & Two MLPs         & 63.79 & 75.67 & $+11.89\;[+9.82,+13.98]$ \\
+    ResMLP-S12 & Two Transformers & 86.39 & 95.74 & $+9.36\;[+7.87,+10.90]$ \\
+    \midrule
+    \multicolumn{5}{@{}l}{\emph{One surrogate, no target-family model}} \\
+    PiT-S      & Mixer-B/16 & 35.52 & 41.01 & $+5.50\;[+2.92,+8.10]$ \\
+    BEiT-B     & Mixer-B/16 & 22.88 & 28.57 & $+5.69\;[+3.31,+8.04]$ \\
+    ResMLP-S12 & ViT-B/16   & 47.13 & 65.52 & $+18.39\;[+15.59,+21.23]$ \\
+    \bottomrule
+  \end{tabular*}
+\end{table}

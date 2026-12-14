@@ -1,0 +1,17 @@
+\begin{table}[!ht]
+  \centering\small
+  \caption{Fooling rates (\%) in Ablation B2. Each triple contains one surrogate from the target family. The last column gives the change from two to three families in percentage points with a paired, unadjusted 95\% interval.}
+  \label{tab:controlled}
+  \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrr@{}}
+    \toprule
+    Target & Two families & Three families & Difference [95\% CI] \\
+    \midrule
+    ResNet-152 & 83.46 & 83.13 & $ -0.33\;[-0.87,+0.25]$ \\
+    EfficientNet-B0 & 83.71 & 83.65 & $ -0.05\;[-0.67,+0.60]$ \\
+    ConvNeXt-T & 72.21 & 71.48 & $ -0.73\;[-1.43,-0.03]$ \\
+    PiT-S & 76.97 & 76.32 & $ -0.65\;[-1.48,+0.17]$ \\
+    BEiT-B & 69.73 & 70.43 & $ +0.70\;[-0.16,+1.56]$ \\
+    ResMLP-S12 & 91.07 & 90.36 & $ -0.70\;[-1.37,-0.04]$ \\
+    \bottomrule
+  \end{tabular*}
+\end{table}

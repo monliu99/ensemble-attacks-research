@@ -1,0 +1,20 @@
+\begin{table}[!ht]
+  \centering\small
+  \caption{Single-model fooling rates (\%) in the size experiment, measured on images each target classified correctly when clean. The baseline in Table~\ref{tab:architecture-size} averages the three unrounded rates for the members listed in Table~\ref{tab:architecture-groups}. The Shapley and size experiments ran separately, so rates for shared models can differ slightly from those in Table~\ref{tab:shapley}.}
+  \label{tab:architecture-single}
+  \setlength{\tabcolsep}{2pt}
+  \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
+    \toprule
+    Surrogate & ResNet-152 & EfficientNet-B0 & ConvNeXt-T & PiT-S & BEiT-B & ResMLP-S12 \\
+    \midrule
+    ResNet-18      & 78.0 & 73.6 & 35.6 & 36.5 & 22.0 & 48.9 \\
+    ResNet-34      & 81.3 & 72.1 & 40.9 & 38.5 & 25.7 & 47.6 \\
+    ResNet-50      & 88.4 & 66.9 & 42.3 & 33.5 & 23.4 & 45.2 \\
+    ResNet-101     & 93.1 & 64.6 & 37.0 & 34.5 & 23.6 & 44.3 \\
+    VGG-16         & 59.9 & 70.5 & 47.7 & 32.2 & 17.9 & 42.6 \\
+    DenseNet-121   & 77.9 & 72.3 & 46.2 & 40.8 & 27.3 & 53.7 \\
+    ViT-B/16       & 39.5 & 47.2 & 33.4 & 40.7 & 65.7 & 65.5 \\
+    MLP-Mixer-B/16 & 35.0 & 44.9 & 36.8 & 41.0 & 28.6 & 74.5 \\
+    \bottomrule
+  \end{tabular*}
+\end{table}
